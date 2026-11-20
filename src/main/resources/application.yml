@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: dnd
+  datasource:
+    url: jdbc:postgresql://localhost:5433/${DB_NAME:dnd}
+    username: ${DB_USER:dnd}
+    password: ${DB_PASSWORD:dnd_password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
