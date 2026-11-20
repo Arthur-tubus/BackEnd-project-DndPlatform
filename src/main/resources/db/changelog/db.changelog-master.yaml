@@ -1,1 +1,7 @@
-databaseChangeLog: []
+databaseChangeLog:
+  - include:
+      file: changes/001-init-schema.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/002-seed-reference-data.yaml
+      relativeToChangelogFile: true
