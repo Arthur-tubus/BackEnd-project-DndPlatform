@@ -1,6 +1,8 @@
 spring:
   application:
     name: dnd
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: jdbc:postgresql://localhost:5433/${DB_NAME:dnd}
     username: ${DB_USER:dnd}
@@ -11,3 +13,17 @@ spring:
     open-in-view: false
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: dnd-web
+            client-secret: ${KEYCLOAK_CLIENT_SECRET}
+            scope: openid,profile,email
+        provider:
+          keycloak:
+            issuer-uri: http://localhost:8081/realms/dnd
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8081/realms/dnd
