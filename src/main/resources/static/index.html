@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D&D Platform: листки персонажів</title>
+<style>
+  :root {
+    --ink: #1d2433;
+    --muted: #5d6679;
+    --paper: #f7f8fb;
+    --card: #ffffff;
+    --line: #d5d9e4;
+    --accent: #2b3a8c;
+    --danger: #a3262f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.5;
+  }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 700; margin: 0; }
+  main { max-width: 1040px; margin: 0 auto; padding: 0 16px 48px; }
+  header {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    justify-content: space-between; align-items: center;
+    max-width: 1040px; margin: 0 auto; padding: 20px 16px 12px;
+    border-bottom: 2px solid var(--ink);
+  }
+  header h1 { font-size: 1.8rem; }
+  #who { color: var(--muted); margin-right: 8px; font-size: 0.9rem; }
+  section { margin-top: 28px; }
+  section > h2 { font-size: 1.3rem; margin-bottom: 10px; }
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 0.85rem; }
+  td.num, th.num { text-align: right; }
+  td.actions { white-space: nowrap; text-align: right; }
+  .empty { padding: 16px; color: var(--muted); }
+  form.grid {
+    display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    background: var(--card); border: 1px solid var(--line); padding: 16px;
+  }
+  label { display: flex; flex-direction: column; font-size: 0.85rem; color: var(--muted); gap: 4px; }
+  input, select, textarea {
+    font: inherit; color: var(--ink);
+    padding: 6px 8px; border: 1px solid var(--line); background: #fff;
+  }
+  .wide { grid-column: 1 / -1; }
+  .row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+  button {
+    font: inherit; cursor: pointer;
+    padding: 6px 12px; border: 1px solid var(--accent);
+    background: var(--accent); color: #fff;
+  }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+  :focus-visible { outline: 3px solid #f0a52b; outline-offset: 2px; }
+  #msg { min-height: 1.5em; margin-top: 12px; color: var(--danger); font-weight: 600; }
+  ul.refs { list-style: none; padding: 0; margin: 8px 0 0; }
+  ul.refs li { display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .two { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .panel { background: var(--card); border: 1px solid var(--line); padding: 16px; }
+  .panel h3 { font-size: 1.05rem; margin-bottom: 8px; }
+  .panel form { display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>D&amp;D Platform</h1>
+  <div>
+    <span id="who"></span>
+    <button id="logout" class="secondary" type="button">Вийти</button>
+  </div>
+</header>
+
+<main>
+  <div id="msg" role="alert"></div>
+
+  <section aria-labelledby="chars-title">
+    <h2 id="chars-title">Мої персонажі</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ім'я</th><th class="num">Рівень</th><th>Раса</th><th>Клас</th>
+            <th class="num">HP</th><th class="num">STR</th><th class="num">DEX</th>
+            <th class="num">CON</th><th class="num">INT</th><th class="num">WIS</th>
+            <th class="num">CHA</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="chars"></tbody>
+      </table>
+      <div id="chars-empty" class="empty" hidden>Персонажів ще немає. Створіть першого у формі нижче.</div>
+    </div>
+  </section>
+
+  <section aria-labelledby="form-title">
+    <h2 id="form-title">Новий персонаж</h2>
+    <form id="charForm" class="grid">
+      <label>Ім'я <input name="name" required maxlength="150"></label>
+      <label>Рівень <input name="level" type="number" min="1" max="20" value="1" required></label>
+      <label>Раса <select name="raceId" required></select></label>
+      <label>Клас <select name="classId" required></select></label>
+      <label>Максимум HP <input name="maxHp" type="number" min="1" value="10" required></label>
+      <span id="stats" style="display: contents"></span>
+      <label class="wide">Передісторія <textarea name="background" rows="2"></textarea></label>
+      <div class="row wide">
+        <button type="submit" id="saveBtn">Зберегти</button>
+        <button type="button" id="cancelBtn" class="secondary" hidden>Скасувати редагування</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="admin" aria-labelledby="admin-title" hidden>
+    <h2 id="admin-title">Довідники (для адміністратора)</h2>
+    <div class="two">
+      <div class="panel">
+        <h3>Раси</h3>
+        <form id="raceForm">
+          <label>Назва <input name="name" required maxlength="100"></label>
+          <label>Опис <input name="description"></label>
+          <label>Швидкість <input name="speed" type="number" min="1" max="120" value="30" required></label>
+          <button type="submit">Додати расу</button>
+        </form>
+        <ul id="raceList" class="refs"></ul>
+      </div>
+      <div class="panel">
+        <h3>Класи</h3>
+        <form id="classForm">
+          <label>Назва <input name="name" required maxlength="100"></label>
+          <label>Опис <input name="description"></label>
+          <label>Кістка хітів <input name="hitDie" type="number" min="4" max="20" value="8" required></label>
+          <button type="submit">Додати клас</button>
+        </form>
+        <ul id="classList" class="refs"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const STATS = [
+  ['strength', 'STR'], ['dexterity', 'DEX'], ['constitution', 'CON'],
+  ['intelligence', 'INT'], ['wisdom', 'WIS'], ['charisma', 'CHA']
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let csrf = null;
+let editId = null;
+let races = [], classes = [], characters = [];
+
+function showMessage(text) { $('msg').textContent = text || ''; }
+
+async function getCsrf() {
+  if (!csrf) {
+    const res = await fetch('/csrf');
+    if (!res.ok) throw new Error('Не вдалося отримати CSRF-токен. Оновіть сторінку.');
+    csrf = await res.json();
+  }
+  return csrf;
+}
+
+async function api(method, url, body) {
+  const options = { method, headers: {} };
+  if (method !== 'GET') {
+    const token = await getCsrf();
+    options.headers[token.headerName] = token.token;
+  }
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    location.reload();
+    throw new Error('Сесія завершилась. Увійдіть знову.');
+  }
+  if (res.status === 403) throw new Error('Недостатньо прав для цієї дії (403).');
+  if (res.status === 400) throw new Error('Перевірте значення полів (400).');
+  if (res.status === 409 || res.status === 500) {
+    throw new Error('Дію не виконано: запис може бути пов\'язаний з іншими даними (' + res.status + ').');
+  }
+  if (!res.ok) throw new Error('Помилка ' + res.status);
+  return res.status === 204 ? null : res.json();
+}
+
+function fillSelect(select, items, selected) {
+  select.innerHTML = items.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
+  if (selected != null) select.value = String(selected);
+}
+
+async function loadRefs() {
+  [races, classes] = await Promise.all([api('GET', '/api/races'), api('GET', '/api/classes')]);
+  const form = $('charForm');
+  fillSelect(form.raceId, races, form.raceId.value);
+  fillSelect(form.classId, classes, form.classId.value);
+  renderAdmin();
+}
+
+async function loadCharacters() {
+  characters = await api('GET', '/api/characters');
+  $('chars').innerHTML = characters.map(c => `
+    <tr>
+      <td>${esc(c.name)}</td>
+      <td class="num">${c.level}</td>
+      <td>${esc(c.raceName)}</td>
+      <td>${esc(c.className)}</td>
+      <td class="num">${c.maxHp}</td>
+      ${STATS.map(([key]) => `<td class="num">${c[key]}</td>`).join('')}
+      <td class="actions">
+        <button class="secondary" data-act="edit" data-id="${c.id}">Редагувати</button>
+        <button class="danger" data-act="delete" data-id="${c.id}">Видалити</button>
+      </td>
+    </tr>`).join('');
+  $('chars-empty').hidden = characters.length > 0;
+}
+
+function renderAdmin() {
+  $('raceList').innerHTML = races.map(r => `
+    <li><span>${esc(r.name)}, швидкість ${r.speed}</span>
+      <button class="danger" data-kind="races" data-id="${r.id}">Видалити</button></li>`).join('');
+  $('classList').innerHTML = classes.map(c => `
+    <li><span>${esc(c.name)}, d${c.hitDie}</span>
+      <button class="danger" data-kind="classes" data-id="${c.id}">Видалити</button></li>`).join('');
+}
+
+function resetForm() {
+  const form = $('charForm');
+  form.reset();
+  editId = null;
+  $('form-title').textContent = 'Новий персонаж';
+  $('cancelBtn').hidden = true;
+}
+
+function startEdit(character) {
+  const form = $('charForm');
+  editId = character.id;
+  form.name.value = character.name;
+  form.level.value = character.level;
+  form.raceId.value = character.raceId;
+  form.classId.value = character.classId;
+  form.maxHp.value = character.maxHp;
+  form.background.value = character.background ?? '';
+  STATS.forEach(([key]) => { form[key].value = character[key]; });
+  $('form-title').textContent = 'Редагування: ' + character.name;
+  $('cancelBtn').hidden = false;
+  form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function run(action) {
+  try {
+    showMessage('');
+    await action();
+  } catch (err) {
+    showMessage(err.message);
+  }
+}
+
+$('charForm').addEventListener('submit', e => {
+  e.preventDefault();
+  run(async () => {
+    const f = new FormData(e.target);
+    const body = { name: f.get('name'), background: f.get('background') };
+    ['level', 'raceId', 'classId', 'maxHp', ...STATS.map(s => s[0])]
+      .forEach(key => { body[key] = Number(f.get(key)); });
+    if (editId) await api('PUT', '/api/characters/' + editId, body);
+    else await api('POST', '/api/characters', body);
+    resetForm();
+    await loadCharacters();
+  });
+});
+
+$('cancelBtn').addEventListener('click', resetForm);
+
+$('chars').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const character = characters.find(c => c.id === id);
+  if (btn.dataset.act === 'edit') {
+    startEdit(character);
+  } else if (confirm('Видалити персонажа «' + character.name + '»?')) {
+    run(async () => {
+      await api('DELETE', '/api/characters/' + id);
+      if (editId === id) resetForm();
+      await loadCharacters();
+    });
+  }
+});
+
+$('raceForm').addEventListener('submit', e => {
+  e.preventDefault();
+  run(async () => {
+    const f = new FormData(e.target);
+    await api('POST', '/api/races', {
+      name: f.get('name'), description: f.get('description'), speed: Number(f.get('speed'))
+    });
+    e.target.reset();
+    await loadRefs();
+  });
+});
+
+$('classForm').addEventListener('submit', e => {
+  e.preventDefault();
+  run(async () => {
+    const f = new FormData(e.target);
+    await api('POST', '/api/classes', {
+      name: f.get('name'), description: f.get('description'), hitDie: Number(f.get('hitDie'))
+    });
+    e.target.reset();
+    await loadRefs();
+  });
+});
+
+$('admin').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-kind]');
+  if (!btn) return;
+  run(async () => {
+    await api('DELETE', '/api/' + btn.dataset.kind + '/' + btn.dataset.id);
+    await loadRefs();
+  });
+});
+
+$('logout').addEventListener('click', () => run(async () => {
+  const token = await getCsrf();
+  const form = document.createElement('form');
+  form.method = 'post';
+  form.action = '/logout';
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = '_csrf';
+  input.value = token.token;
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+}));
+
+async function init() {
+  $('stats').innerHTML = STATS.map(([key, label]) =>
+    `<label>${label} <input name="${key}" type="number" min="1" max="30" value="10" required></label>`).join('');
+  try {
+    const me = await api('GET', '/me');
+    const roles = me.authorities.filter(a => a === 'ROLE_USER' || a === 'ROLE_ADMIN')
+      .map(a => a.replace('ROLE_', ''));
+    $('who').textContent = 'Роль: ' + (roles.join(', ') || 'без ролі');
+    await loadRefs();
+    await loadCharacters();
+    if (roles.includes('ADMIN')) $('admin').hidden = false;
+  } catch (err) {
+    showMessage(err.message);
+  }
+}
+init();
+</script>
+</body>
+</html>
