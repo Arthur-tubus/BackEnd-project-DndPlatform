@@ -1,0 +1,43 @@
+package com.yourteam.dnd.reference.characterclass;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/classes")
+@RequiredArgsConstructor
+public class CharacterClassController {
+
+    private final CharacterClassService service;
+
+    @GetMapping
+    public List<CharacterClassResponse> getAll() {
+        return service.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public CharacterClassResponse getById(@PathVariable Long id) {
+        return service.findById(id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public CharacterClassResponse create(@Valid @RequestBody CharacterClassRequest request) {
+        return service.create(request);
+    }
+
+    @PutMapping("/{id}")
+    public CharacterClassResponse update(@PathVariable Long id, @Valid @RequestBody CharacterClassRequest request) {
+        return service.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
+    }
+}

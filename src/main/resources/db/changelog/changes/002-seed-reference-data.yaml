@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-seed-races
+      author: dnd-team
+      changes:
+        - insert: { tableName: race, columns: [ { column: { name: name, value: Human } }, { column: { name: description, value: Versatile and ambitious } }, { column: { name: speed, valueNumeric: 30 } } ] }
+        - insert: { tableName: race, columns: [ { column: { name: name, value: Elf } }, { column: { name: description, value: Graceful and long-lived } }, { column: { name: speed, valueNumeric: 30 } } ] }
+        - insert: { tableName: race, columns: [ { column: { name: name, value: Dwarf } }, { column: { name: description, value: Sturdy and tradition-bound } }, { column: { name: speed, valueNumeric: 25 } } ] }
+  - changeSet:
+      id: 007-seed-classes
+      author: dnd-team
+      changes:
+        - insert: { tableName: character_class, columns: [ { column: { name: name, value: Fighter } }, { column: { name: hit_die, valueNumeric: 10 } } ] }
+        - insert: { tableName: character_class, columns: [ { column: { name: name, value: Wizard } }, { column: { name: hit_die, valueNumeric: 6 } } ] }
+        - insert: { tableName: character_class, columns: [ { column: { name: name, value: Rogue } }, { column: { name: hit_die, valueNumeric: 8 } } ] }
+  - changeSet:
+      id: 008-seed-items
+      author: dnd-team
+      changes:
+        - insert: { tableName: item, columns: [ { column: { name: name, value: Longsword } }, { column: { name: type, value: WEAPON } }, { column: { name: weight, valueNumeric: 3 } } ] }
+        - insert: { tableName: item, columns: [ { column: { name: name, value: Healing Potion } }, { column: { name: type, value: CONSUMABLE } }, { column: { name: weight, valueNumeric: 0.5 } } ] }

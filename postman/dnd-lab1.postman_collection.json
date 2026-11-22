@@ -1,0 +1,1013 @@
+{
+  "info": {
+    "name": "D&D Platform: Лабораторна 1 (Spring Security)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Колекція для захисту лабораторної №1.\n\nПеред запуском: docker compose up -d, запустити застосунок (порт 8080), у Keycloak мають існувати користувачі user1, user2 (роль USER) та admin1 (ролі ADMIN, USER). Паролі зберігаються у змінних колекції password_user1, password_user2, password_admin1.\n\nЗапуск усього: Run collection. Токени отримуються автоматично.\n\nКритерій 4 (OIDC-логін для UI) у Postman не показати: відкрийте http://localhost:8080/ у браузері."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Токени для трьох користувачів отримуються автоматично і кешуються до завершення терміну дії.",
+          "const tokenUrl = pm.collectionVariables.get('keycloakUrl') + '/realms/' + pm.collectionVariables.get('realm') + '/protocol/openid-connect/token';",
+          "function ensureToken(user) {",
+          "  const exp = Number(pm.collectionVariables.get('tokenExp_' + user) || 0);",
+          "  if (pm.collectionVariables.get('token_' + user) && Date.now() < exp - 15000) return;",
+          "  pm.sendRequest({",
+          "    url: tokenUrl, method: 'POST',",
+          "    header: { 'Content-Type': 'application/x-www-form-urlencoded' },",
+          "    body: { mode: 'urlencoded', urlencoded: [",
+          "      { key: 'grant_type', value: 'password' },",
+          "      { key: 'client_id', value: pm.collectionVariables.get('clientId') },",
+          "      { key: 'username', value: user },",
+          "      { key: 'password', value: pm.collectionVariables.get('password_' + user) }",
+          "    ] }",
+          "  }, function (err, res) {",
+          "    if (err || res.code !== 200) { console.error('Не вдалося отримати токен для ' + user, err || res.text()); return; }",
+          "    const json = res.json();",
+          "    pm.collectionVariables.set('token_' + user, json.access_token);",
+          "    pm.collectionVariables.set('tokenExp_' + user, String(Date.now() + json.expires_in * 1000));",
+          "  });",
+          "}",
+          "['user1', 'user2', 'admin1'].forEach(ensureToken);"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "realm",
+      "value": "dnd"
+    },
+    {
+      "key": "clientId",
+      "value": "dnd-api-test"
+    },
+    {
+      "key": "password_user1",
+      "value": "123"
+    },
+    {
+      "key": "password_user2",
+      "value": "123"
+    },
+    {
+      "key": "password_admin1",
+      "value": "123"
+    },
+    {
+      "key": "raceId",
+      "value": "1"
+    },
+    {
+      "key": "classId",
+      "value": "1"
+    },
+    {
+      "key": "charId",
+      "value": ""
+    },
+    {
+      "key": "newRaceId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. JWT для прямих API-запитів (критерій 5)",
+      "item": [
+        {
+          "name": "Отримати токен user1 з Keycloak",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('token_user1', json.access_token);",
+                  "pm.collectionVariables.set('tokenExp_user1', String(Date.now() + json.expires_in * 1000));",
+                  "pm.test('Є access_token', function () { pm.expect(json.access_token).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}"
+                },
+                {
+                  "key": "username",
+                  "value": "user1"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password_user1}}"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Показує, як клієнт отримує JWT від Keycloak (password grant, лише для демонстрації)."
+          }
+        },
+        {
+          "name": "GET /me з Bearer-токеном (user1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 200', function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test('Автентифікація через JWT, без сесії', function () { pm.expect(j.type).to.eql('JwtAuthenticationToken'); });",
+                  "pm.test('Є роль ROLE_USER', function () { pm.expect(j.authorities).to.include('ROLE_USER'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/races без токена",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/races",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "races"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Довідники (читання дозволено всім автентифікованим)",
+      "item": [
+        {
+          "name": "GET /api/races (user1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/races",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "races"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 200', function () { pm.response.to.have.status(200); });",
+                  "const list = pm.response.json();",
+                  "pm.test('Список рас не порожній', function () { pm.expect(list.length).to.be.above(0); });",
+                  "pm.collectionVariables.set('raceId', list[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/classes (user1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/classes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 200', function () { pm.response.to.have.status(200); });",
+                  "const list = pm.response.json();",
+                  "pm.test('Список класів не порожній', function () { pm.expect(list.length).to.be.above(0); });",
+                  "pm.collectionVariables.set('classId', list[0].id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. SecurityFilterChain: правила за шляхом і роллю (критерій 6)",
+      "item": [
+        {
+          "name": "POST /api/races від USER → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/races",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "races"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Race-{{$timestamp}}\",\n  \"description\": \"Створено з Postman\",\n  \"speed\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Правило в SecurityFilterChain: запис у довідники лише для ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/races від ADMIN → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/races",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "races"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Race-{{$timestamp}}\",\n  \"description\": \"Створено з Postman\",\n  \"speed\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 201', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('newRaceId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/races/{id} від USER → 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/races/{{newRaceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "races",
+                "{{newRaceId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/races/{id} від ADMIN → 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/races/{{newRaceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "races",
+                "{{newRaceId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. CRUD персонажів (критерій 1)",
+      "item": [
+        {
+          "name": "Створити персонажа (user1) → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Thorin\",\n  \"level\": 3,\n  \"raceId\": {{raceId}},\n  \"classId\": {{classId}},\n  \"strength\": 16,\n  \"dexterity\": 12,\n  \"constitution\": 15,\n  \"intelligence\": 10,\n  \"wisdom\": 11,\n  \"charisma\": 9,\n  \"maxHp\": 28,\n  \"background\": \"Створено з Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 201', function () { pm.response.to.have.status(201); });",
+                  "const c = pm.response.json();",
+                  "pm.collectionVariables.set('charId', c.id);",
+                  "pm.test('Раса й клас підтягнулись', function () { pm.expect(c.raceName).to.be.a('string'); pm.expect(c.className).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Прочитати за id → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{charId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{charId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Той самий id', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('charId'))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Список моїх персонажів → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 200', function () { pm.response.to.have.status(200); });",
+                  "const id = Number(pm.collectionVariables.get('charId'));",
+                  "pm.test('У списку є створений персонаж', function () { pm.expect(pm.response.json().some(c => c.id === id)).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Оновити персонажа (рівень 5) → 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{charId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{charId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Thorin\",\n  \"level\": 5,\n  \"raceId\": {{raceId}},\n  \"classId\": {{classId}},\n  \"strength\": 16,\n  \"dexterity\": 12,\n  \"constitution\": 15,\n  \"intelligence\": 10,\n  \"wisdom\": 11,\n  \"charisma\": 9,\n  \"maxHp\": 28,\n  \"background\": \"Створено з Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Рівень оновлено', function () { pm.expect(pm.response.json().level).to.eql(5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Валідація: рівень 99 → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Thorin\",\n  \"level\": 99,\n  \"raceId\": {{raceId}},\n  \"classId\": {{classId}},\n  \"strength\": 16,\n  \"dexterity\": 12,\n  \"constitution\": 15,\n  \"intelligence\": 10,\n  \"wisdom\": 11,\n  \"charisma\": 9,\n  \"maxHp\": 28,\n  \"background\": \"Створено з Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Видалити свого персонажа → 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{charId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{charId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Прочитати видаленого → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{charId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{charId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. @PreAuthorize: власник або ADMIN (критерій 7)",
+      "item": [
+        {
+          "name": "user1 створює персонажа → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Чужий для user2\",\n  \"level\": 3,\n  \"raceId\": {{raceId}},\n  \"classId\": {{classId}},\n  \"strength\": 16,\n  \"dexterity\": 12,\n  \"constitution\": 15,\n  \"intelligence\": 10,\n  \"wisdom\": 11,\n  \"charisma\": 9,\n  \"maxHp\": 28,\n  \"background\": \"Створено з Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 201', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('charId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "user2 оновлює чужого → 403",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{charId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{charId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user2}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Фільтр пропускає запит, але метод сервісу блокує @PreAuthorize.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Злам\",\n  \"level\": 3,\n  \"raceId\": {{raceId}},\n  \"classId\": {{classId}},\n  \"strength\": 16,\n  \"dexterity\": 12,\n  \"constitution\": 15,\n  \"intelligence\": 10,\n  \"wisdom\": 11,\n  \"charisma\": 9,\n  \"maxHp\": 28,\n  \"background\": \"Створено з Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "user2 видаляє чужого → 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{charId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{charId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user2}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADMIN видаляє чужого → 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{charId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{charId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Статус 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
