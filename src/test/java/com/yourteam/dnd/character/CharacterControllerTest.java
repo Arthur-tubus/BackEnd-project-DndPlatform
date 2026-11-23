@@ -1,6 +1,5 @@
 package com.yourteam.dnd.character;
 
-import com.yourteam.dnd.security.CurrentUser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,19 +18,17 @@ import static org.mockito.Mockito.*;
 class CharacterControllerTest {
 
     @Mock private CharacterService service;
-    @Mock private CurrentUser currentUser;
 
     @InjectMocks private CharacterController controller;
 
     @Test
-    void getMine_userHasCharacters_asksServiceForCurrentUsersCharacters() {
+    void getMine_userHasCharacters_returnsServiceResultForGivenUser() {
         // Arrange
         CharacterResponse response = mock(CharacterResponse.class);
-        when(currentUser.id()).thenReturn("owner-1");
         when(service.findAllByOwner("owner-1")).thenReturn(List.of(response));
 
         // Act
-        List<CharacterResponse> result = controller.getMine();
+        List<CharacterResponse> result = controller.getMine("owner-1");
 
         // Assert
         verify(service).findAllByOwner("owner-1");
@@ -41,11 +38,10 @@ class CharacterControllerTest {
     @Test
     void getMine_userHasNoCharacters_returnsEmptyList() {
         // Arrange
-        when(currentUser.id()).thenReturn("owner-2");
         when(service.findAllByOwner("owner-2")).thenReturn(List.of());
 
         // Act
-        List<CharacterResponse> result = controller.getMine();
+        List<CharacterResponse> result = controller.getMine("owner-2");
 
         // Assert
         assertThat(result).isEmpty();
@@ -77,15 +73,14 @@ class CharacterControllerTest {
     }
 
     @Test
-    void create_validRequest_passesCurrentUserIdAsOwner() {
+    void create_validRequest_passesGivenUserIdAsOwner() {
         // Arrange
         CharacterRequest request = mock(CharacterRequest.class);
         CharacterResponse response = mock(CharacterResponse.class);
-        when(currentUser.id()).thenReturn("owner-1");
         when(service.create(request, "owner-1")).thenReturn(response);
 
         // Act
-        CharacterResponse result = controller.create(request);
+        CharacterResponse result = controller.create(request, "owner-1");
 
         // Assert
         verify(service).create(request, "owner-1");
