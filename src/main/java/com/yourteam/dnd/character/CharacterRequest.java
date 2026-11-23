@@ -1,7 +1,9 @@
 package com.yourteam.dnd.character;
 
+import com.yourteam.dnd.character.validation.ValidStatBalance;
 import jakarta.validation.constraints.*;
 
+@ValidStatBalance
 public record CharacterRequest(
         @NotBlank @Size(max = 150) String name,
         @Min(1) @Max(20) int level,

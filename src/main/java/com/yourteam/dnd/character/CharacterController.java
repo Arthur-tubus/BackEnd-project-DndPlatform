@@ -1,6 +1,7 @@
 package com.yourteam.dnd.character;
 
-import com.yourteam.dnd.security.CurrentUser;
+import com.yourteam.dnd.web.CurrentUserId;
+import com.yourteam.dnd.web.PostCreated;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,11 +15,10 @@ import java.util.List;
 public class CharacterController {
 
     private final CharacterService service;
-    private final CurrentUser currentUser;
 
     @GetMapping
-    public List<CharacterResponse> getMine() {
-        return service.findAllByOwner(currentUser.id());
+    public List<CharacterResponse> getMine(@CurrentUserId String userId) {
+        return service.findAllByOwner(userId);
     }
 
     @GetMapping("/{id}")
@@ -26,10 +26,10 @@ public class CharacterController {
         return service.findById(id);
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public CharacterResponse create(@Valid @RequestBody CharacterRequest request) {
-        return service.create(request, currentUser.id());
+    @PostCreated
+    public CharacterResponse create(@Valid @RequestBody CharacterRequest request,
+                                    @CurrentUserId String userId) {
+        return service.create(request, userId);
     }
 
     @PutMapping("/{id}")
