@@ -185,6 +185,7 @@ async function api(method, url, body) {
     throw new Error('Сесія завершилась. Увійдіть знову.');
   }
   if (res.status === 403) throw new Error('Недостатньо прав для цієї дії (403).');
+  if (res.status === 429) throw new Error('Забагато запитів: спробуйте через хвилину (429).');
   if (res.status === 400) throw new Error('Перевірте значення полів (400).');
   if (res.status === 409 || res.status === 500) {
     throw new Error('Дію не виконано: запис може бути пов\'язаний з іншими даними (' + res.status + ').');
