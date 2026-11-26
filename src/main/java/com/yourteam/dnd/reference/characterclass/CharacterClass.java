@@ -21,6 +21,6 @@ public class CharacterClass {
 
     private String description;
 
-    @Column(nullable = false, name = "hit_die")
-    private int hit_die = 30;
+    @Column(name = "hit_die", nullable = false)
+    private int hitDie;
 }
