@@ -1,5 +1,6 @@
 package com.yourteam.dnd.character;
 
+import com.yourteam.dnd.async.CharacterNotifier;
 import com.yourteam.dnd.reference.characterclass.CharacterClass;
 import com.yourteam.dnd.reference.characterclass.CharacterClassRepository;
 import com.yourteam.dnd.reference.race.Race;
@@ -10,6 +11,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,6 +33,7 @@ class CharacterServiceTest {
     @Mock private RaceRepository raceRepository;
     @Mock private CharacterClassRepository classRepository;
     @Mock private CharacterMapper mapper;
+    @Mock private CharacterNotifier notifier;
 
     @InjectMocks private CharacterService service;
 
@@ -99,6 +102,7 @@ class CharacterServiceTest {
         // Arrange
         CharacterRequest request = request();
         DndCharacter mapped = new DndCharacter();
+        mapped.setName("Thorin");
         Race race = race(1L);
         CharacterClass characterClass = characterClass(2L);
         when(mapper.toEntity(request)).thenReturn(mapped);
@@ -118,6 +122,28 @@ class CharacterServiceTest {
         assertThat(saved.getRace()).isSameAs(race);
         assertThat(saved.getCharacterClass()).isSameAs(characterClass);
         assertThat(result).isEqualTo(RESPONSE);
+        verify(notifier).notifyCreated("owner-1", "Thorin");
+    }
+
+    @Test
+    void create_notifierRejectsTask_stillSavesAndReturnsCharacter() {
+        // Arrange
+        CharacterRequest request = request();
+        DndCharacter mapped = new DndCharacter();
+        mapped.setName("Thorin");
+        when(mapper.toEntity(request)).thenReturn(mapped);
+        when(raceRepository.findById(1L)).thenReturn(Optional.of(race(1L)));
+        when(classRepository.findById(2L)).thenReturn(Optional.of(characterClass(2L)));
+        when(repository.save(mapped)).thenReturn(mapped);
+        when(mapper.toResponse(mapped)).thenReturn(RESPONSE);
+        doThrow(new TaskRejectedException("queue full")).when(notifier).notifyCreated(any(), any());
+
+        // Act
+        CharacterResponse result = service.create(request, "owner-1");
+
+        // Assert: персонажа створено попри переповнену чергу сповіщень
+        assertThat(result).isEqualTo(RESPONSE);
+        verify(repository).save(mapped);
     }
 
     @Test
@@ -133,6 +159,7 @@ class CharacterServiceTest {
         // Assert
         assertStatus(thrown, HttpStatus.BAD_REQUEST);
         verify(repository, never()).save(any());
+        verifyNoInteractions(notifier);
     }
 
     @Test
@@ -149,6 +176,7 @@ class CharacterServiceTest {
         // Assert
         assertStatus(thrown, HttpStatus.BAD_REQUEST);
         verify(repository, never()).save(any());
+        verifyNoInteractions(notifier);
     }
 
     // ---------- update ----------
