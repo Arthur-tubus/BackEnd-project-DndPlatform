@@ -15,11 +15,12 @@
 | 3 | Власні анотації: constraint, композитна, резолвер аргументів | [docs/lab3](docs/lab3/README.md) |
 | 4 | AOP: три анотації та три аспекти, self-invocation | [docs/lab4](docs/lab4/README.md) |
 | 5 | Асинхронна обробка: `@Async`, `CompletableFuture`, тайм-аути, переповнення пулу | [docs/lab5](docs/lab5/README.md) |
+| 6 | Quartz Scheduler: JDBC job store, розклад у БД, Liquibase | [docs/lab6](docs/lab6/README.md) |
 
 ## Технології
 
 Java 21, Spring Boot 4.1, Spring Web, Spring Security (OAuth2 Client і Resource Server), Spring Data JPA (Hibernate),
-Spring AOP (AspectJ), Liquibase, MapStruct, Lombok, PostgreSQL 16, Keycloak 26, Docker Compose, JUnit 5, Mockito,
+Spring AOP (AspectJ), Quartz, Liquibase, MapStruct, Lombok, PostgreSQL 16, Keycloak 26, Docker Compose, JUnit 5, Mockito,
 AssertJ, JaCoCo.
 
 ## Запуск
@@ -47,7 +48,7 @@ AssertJ, JaCoCo.
    У Windows PowerShell: `.\mvnw spring-boot:run`.
 4. Відкрийте http://localhost:8080/. Вас перекине на вхід Keycloak.
 
-Схема бази створюється автоматично через Liquibase (`src/main/resources/db/changelog`).
+Схема бази (зокрема таблиці Quartz) створюється автоматично через Liquibase (`src/main/resources/db/changelog`).
 
 | Сервіс | Адреса |
 |---|---|
@@ -74,7 +75,7 @@ Realm імпортується автоматично з `keycloak/dnd-realm.jso
 ./mvnw verify
 ```
 
-Запускає всі тести (133 на момент лабораторної №5) і перевіряє, що покриття рядків не нижче 60%. Звіт JaCoCo:
+Запускає всі тести (184 на момент лабораторної №6) і перевіряє, що покриття рядків не нижче 60%. Звіт JaCoCo:
 `target/site/jacoco/index.html`. Тести не потребують Docker, бази даних чи Keycloak.
 
 ## Postman
@@ -94,9 +95,11 @@ src/main/java/com/yourteam/dnd
  ├─ security/             SecurityConfig, MeController, перевірка власника (лаба 1)
  ├─ web/                  @PostCreated, @CurrentUserId, резолвер аргументів, ApiExceptionHandler (лаба 3)
  ├─ aop/                  @RateLimited, @RetryOnFailure, @Audited та їхні аспекти (лаба 4)
- └─ async/                пул потоків, @Async-сервіси, експорт персонажа (лаба 5)
+ ├─ async/                пул потоків, @Async-сервіси, експорт персонажа (лаба 5)
+ ├─ reporting/            звіти про персонажів: сутність, репозиторій, сервіс (лаба 6)
+ └─ scheduling/           Quartz: завдання, тригери, конфігурація (лаба 6)
 src/main/resources
- ├─ db/changelog/         Liquibase (схема та початкові дані)
+ ├─ db/changelog/         Liquibase (схема, початкові дані, схема Quartz)
  └─ static/index.html     UI
 src/test/java             unit-тести (дзеркальна структура пакетів)
 keycloak/dnd-realm.json   імпорт realm

@@ -5,3 +5,9 @@ databaseChangeLog:
   - include:
       file: changes/002-seed-reference-data.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/003-quartz-schema.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/004-character-report.yaml
+      relativeToChangelogFile: true
